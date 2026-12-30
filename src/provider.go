@@ -1,13 +1,62 @@
 package dbanon
 
 import (
+	"fmt"
 	"reflect"
 	"strconv"
 	"strings"
 	"syreclabs.com/go/faker"
+	"syreclabs.com/go/faker/locales"
 )
 
 var fakeEmail = faker.Internet().Email
+var fakeTelephone = faker.PhoneNumber().PhoneNumber
+var fakeVatNumber = func() string {
+	// https://github.com/meanbee/magedbm2/blob/fc8bbf9a97db2c27d0cd8a1153dda8c95b6f5996/src/Anonymizer/Formatter/Company/VatNumber.php#L21
+	return "GB" + faker.Number().Between(100000000, 999999999)
+}
+
+type locale struct {
+	values      map[string]interface{}
+	emailDomain string
+	telephone   string
+	vatNumber   string
+}
+
+// The email domains are reserved for examples and do not accept mail, so a test environment can't send mail to a real person.
+var supportedLocales = map[string]locale{
+	"de": {values: locales.De, emailDomain: "example.com", vatNumber: "DE#########"},
+	"fr": {values: locales.Fr, emailDomain: "example.com", vatNumber: "FR###########"},
+	// Dutch mobile phones use 061 to 065 and 068, so a text message to 0600 does not reach anyone.
+	"nl": {values: locales.Nl, emailDomain: "example.nl", vatNumber: "NL#########B##", telephone: "0600######"},
+}
+
+// SetLocale changes the language of the fake values. It must be called before the first value is requested.
+func SetLocale(name string) error {
+	if name == "en" {
+		return nil
+	}
+
+	selected, ok := supportedLocales[name]
+	if !ok {
+		return fmt.Errorf("%s is not a supported locale", name)
+	}
+
+	faker.Locale = selected.values
+	fakeEmail = func() string {
+		return faker.Internet().UserName() + "@" + selected.emailDomain
+	}
+	fakeVatNumber = func() string {
+		return faker.Numerify(selected.vatNumber)
+	}
+	if selected.telephone != "" {
+		fakeTelephone = func() string {
+			return faker.Numerify(selected.telephone)
+		}
+	}
+
+	return nil
+}
 
 var rawProviders = map[string]interface{}{
 	"Lorem()":    faker.Lorem(),
@@ -47,7 +96,7 @@ func (p Provider) Get(s string) string {
 	case "fullname":
 		return faker.Name().FirstName() + " " + faker.Name().LastName()
 	case "email":
-		return faker.Internet().Email()
+		return fakeEmail()
 	case "unique_email":
 		new := fakeEmail()
 
@@ -80,7 +129,7 @@ func (p Provider) Get(s string) string {
 	case "street":
 		return faker.Address().StreetAddress()
 	case "telephone":
-		return faker.PhoneNumber().PhoneNumber()
+		return fakeTelephone()
 	case "title":
 		return faker.Name().Prefix()
 	case "company":
@@ -100,8 +149,7 @@ func (p Provider) Get(s string) string {
 	case "shipment_tracking_number":
 		return faker.RandomString(18)
 	case "vat_number":
-		// https://github.com/meanbee/magedbm2/blob/fc8bbf9a97db2c27d0cd8a1153dda8c95b6f5996/src/Anonymizer/Formatter/Company/VatNumber.php#L21
-		return "GB" + faker.Number().Between(100000000, 999999999)
+		return fakeVatNumber()
 	}
 
 	logger := GetLogger()

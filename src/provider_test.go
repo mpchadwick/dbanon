@@ -4,6 +4,7 @@ import (
 	"github.com/sirupsen/logrus/hooks/test"
 	"regexp"
 	"strconv"
+	"syreclabs.com/go/faker"
 	"testing"
 	"time"
 )
@@ -137,5 +138,71 @@ func TestGetForSimpleRegexOptions(t *testing.T) {
 				t.Errorf("Expected %v to match %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestSetLocale(t *testing.T) {
+	originalLocale, originalEmail, originalTelephone, originalVatNumber := faker.Locale, fakeEmail, fakeTelephone, fakeVatNumber
+	defer func() {
+		faker.Locale, fakeEmail, fakeTelephone, fakeVatNumber = originalLocale, originalEmail, originalTelephone, originalVatNumber
+	}()
+
+	if err := SetLocale("xx"); err == nil || err.Error() != "xx is not a supported locale" {
+		t.Errorf("Got %v wanted an error for an unsupported locale", err)
+	}
+
+	if err := SetLocale("en"); err != nil {
+		t.Errorf("Got %s wanted no error", err)
+	}
+	if got := NewProvider().Get("vat_number"); !regexp.MustCompile(`^GB\d{9}$`).MatchString(got) {
+		t.Errorf("Got %s wanted a British VAT number", got)
+	}
+
+	vatNumbers := map[string]string{
+		"de": `^DE\d{9}$`,
+		"fr": `^FR\d{11}$`,
+		"nl": `^NL\d{9}B\d{2}$`,
+	}
+
+	for name, vatNumber := range vatNumbers {
+		t.Run(name, func(t *testing.T) {
+			fakeTelephone = originalTelephone
+			if err := SetLocale(name); err != nil {
+				t.Fatalf("Got %s wanted no error", err)
+			}
+
+			provider := NewProvider()
+			tests := map[string]string{
+				"firstname":    `^[^#{}]+$`,
+				"lastname":     `^[^#{}]+$`,
+				"fullname":     `^[^#{}]+ [^#{}]+$`,
+				"email":        `^\w[\w.]*@example\.(com|nl)$`,
+				"unique_email": `^\w[\w.]*@example\.(com|nl)$`,
+				"username":     `^\w[\w.]*$`,
+				"title":        `^[^#{}]+$`,
+				"company":      `^[^#{}]+$`,
+				"street":       `^[^#{}]+$`,
+				"city":         `^[^#{}]+$`,
+				"state":        `^[^#{}]+$`,
+				"postcode":     `^[\dA-Z -]{5,7}$`,
+				"telephone":    `^[\d() .+-]{8,}$`,
+				"vat_number":   vatNumber,
+			}
+
+			for input, want := range tests {
+				// The library picks a random format each time, so one value is not enough
+				for i := 0; i < 200; i++ {
+					if got := provider.Get(input); !regexp.MustCompile(want).MatchString(got) {
+						t.Fatalf("Got %s for %s wanted %s", got, input, want)
+					}
+				}
+			}
+		})
+	}
+
+	fakeTelephone = originalTelephone
+	_ = SetLocale("nl")
+	if got := NewProvider().Get("telephone"); !regexp.MustCompile(`^0600\d{6}$`).MatchString(got) {
+		t.Errorf("Got %s wanted a number that is not in use", got)
 	}
 }
