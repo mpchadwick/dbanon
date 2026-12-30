@@ -44,6 +44,7 @@ func main() {
 	logFile := flag.String("log-file", "", "File to write logs to")
 	logLevel := flag.String("log-level", "", "Specify desired log level")
 	profile := flag.Bool("profile", false, "Generate a profile")
+	locale := flag.String("locale", "en", "Language of the fake values. Supported are en and nl")
 
 	flag.Parse()
 
@@ -64,6 +65,11 @@ func main() {
 			os.Exit(1)
 		}
 		os.Exit(0)
+	}
+
+	if err := dbanon.SetLocale(*locale); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 
 	dbanonLogger := dbanon.GetLogger()

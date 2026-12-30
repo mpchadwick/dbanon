@@ -4,6 +4,7 @@ import (
 	"github.com/sirupsen/logrus/hooks/test"
 	"regexp"
 	"strconv"
+	"syreclabs.com/go/faker"
 	"testing"
 	"time"
 )
@@ -135,6 +136,45 @@ func TestGetForSimpleRegexOptions(t *testing.T) {
 			got := provider.Get(tc.input)
 			if m, _ := regexp.MatchString(tc.want, got); !m {
 				t.Errorf("Expected %v to match %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestSetLocale(t *testing.T) {
+	originalLocale, originalEmail, originalTelephone, originalVatNumber := faker.Locale, fakeEmail, fakeTelephone, fakeVatNumber
+	defer func() {
+		faker.Locale, fakeEmail, fakeTelephone, fakeVatNumber = originalLocale, originalEmail, originalTelephone, originalVatNumber
+	}()
+
+	if err := SetLocale("xx"); err == nil || err.Error() != "xx is not a supported locale" {
+		t.Errorf("Got %v wanted an error for an unsupported locale", err)
+	}
+
+	if err := SetLocale("en"); err != nil {
+		t.Errorf("Got %s wanted no error", err)
+	}
+	if got := NewProvider().Get("vat_number"); !regexp.MustCompile(`^GB\d{9}$`).MatchString(got) {
+		t.Errorf("Got %s wanted a British VAT number", got)
+	}
+
+	if err := SetLocale("nl"); err != nil {
+		t.Errorf("Got %s wanted no error", err)
+	}
+
+	provider := NewProvider()
+	tests := map[string]string{
+		"email":        `^[a-z_.]+@example\.nl$`,
+		"unique_email": `^[a-z_.]+@example\.nl$`,
+		"postcode":     `^\d{4} [A-Z]{2}$`,
+		"telephone":    `^0600\d{6}$`,
+		"vat_number":   `^NL\d{9}B\d{2}$`,
+	}
+
+	for input, want := range tests {
+		t.Run(input, func(t *testing.T) {
+			if got := provider.Get(input); !regexp.MustCompile(want).MatchString(got) {
+				t.Errorf("Got %s wanted %s", got, want)
 			}
 		})
 	}

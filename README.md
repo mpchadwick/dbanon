@@ -60,6 +60,16 @@ Columns are specified as key / value pairs. The value string winds up getting pa
 
 It is also possible to pass direct Faker function calls for [supported "raw providers"](https://github.com/mpchadwick/dbanon/blob/ade634a10bc282c06fecef115afbdd6661a94277/src/provider.go#L13-L17)
 
+### Language
+
+The fake values are English by default. Use the `-locale` flag for Dutch names, addresses, phone numbers and VAT numbers.
+
+```
+mysqldump mydb | dbanon -config=myconfig.yml -locale=nl | gzip > mydb.sql.gz
+```
+
+With `nl` all email addresses end with `@example.nl`. That domain is [reserved for examples](https://example.nl) and does not accept mail, so a test environment can't send mail to a real person.
+
 ## Logging
 
 `dbanon` records messages about anything notable (e.g. invalid configuration) to the file `dbanon.log` in the directory from which you run it.
