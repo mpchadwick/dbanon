@@ -16,28 +16,46 @@ var fakeVatNumber = func() string {
 	return "GB" + faker.Number().Between(100000000, 999999999)
 }
 
+type locale struct {
+	values      map[string]interface{}
+	emailDomain string
+	telephone   string
+	vatNumber   string
+}
+
+// The email domains are reserved for examples and do not accept mail, so a test environment can't send mail to a real person.
+var supportedLocales = map[string]locale{
+	"de": {values: locales.De, emailDomain: "example.com", vatNumber: "DE#########"},
+	"fr": {values: locales.Fr, emailDomain: "example.com", vatNumber: "FR###########"},
+	// Dutch mobile phones use 061 to 065 and 068, so a text message to 0600 does not reach anyone.
+	"nl": {values: locales.Nl, emailDomain: "example.nl", vatNumber: "NL#########B##", telephone: "0600######"},
+}
+
 // SetLocale changes the language of the fake values. It must be called before the first value is requested.
 func SetLocale(name string) error {
-	switch name {
-	case "en":
-		return nil
-	case "nl":
-		faker.Locale = locales.Nl
-		// SIDN reserves example.nl for examples and it does not accept mail, so nobody can receive what a test environment sends
-		fakeEmail = func() string {
-			return faker.Internet().UserName() + "@example.nl"
-		}
-		// Mobile phones use 061 to 065 and 068, so a text message to 0600 does not reach anyone
-		fakeTelephone = func() string {
-			return faker.Numerify("0600######")
-		}
-		fakeVatNumber = func() string {
-			return faker.Numerify("NL#########B##")
-		}
+	if name == "en" {
 		return nil
 	}
 
-	return fmt.Errorf("%s is not a supported locale", name)
+	selected, ok := supportedLocales[name]
+	if !ok {
+		return fmt.Errorf("%s is not a supported locale", name)
+	}
+
+	faker.Locale = selected.values
+	fakeEmail = func() string {
+		return faker.Internet().UserName() + "@" + selected.emailDomain
+	}
+	fakeVatNumber = func() string {
+		return faker.Numerify(selected.vatNumber)
+	}
+	if selected.telephone != "" {
+		fakeTelephone = func() string {
+			return faker.Numerify(selected.telephone)
+		}
+	}
+
+	return nil
 }
 
 var rawProviders = map[string]interface{}{

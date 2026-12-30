@@ -62,13 +62,11 @@ It is also possible to pass direct Faker function calls for [supported "raw prov
 
 ### Language
 
-The fake values are English by default. Use the `-locale` flag for Dutch names, addresses, phone numbers and VAT numbers.
+The fake values are English by default. Use the `-locale` flag for names, addresses, phone numbers and VAT numbers in another language. Supported are `de`, `fr` and `nl`.
 
 ```
 mysqldump mydb | dbanon -config=myconfig.yml -locale=nl | gzip > mydb.sql.gz
 ```
-
-With `nl` all email addresses end with `@example.nl`. That domain is [reserved for examples](https://example.nl) and does not accept mail, so a test environment can't send mail to a real person.
 
 ## Logging
 

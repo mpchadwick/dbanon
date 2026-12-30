@@ -44,7 +44,7 @@ func main() {
 	logFile := flag.String("log-file", "", "File to write logs to")
 	logLevel := flag.String("log-level", "", "Specify desired log level")
 	profile := flag.Bool("profile", false, "Generate a profile")
-	locale := flag.String("locale", "en", "Language of the fake values. Supported are en and nl")
+	locale := flag.String("locale", "en", "Language of the fake values. Supported are de, en, fr and nl")
 
 	flag.Parse()
 

@@ -158,24 +158,51 @@ func TestSetLocale(t *testing.T) {
 		t.Errorf("Got %s wanted a British VAT number", got)
 	}
 
-	if err := SetLocale("nl"); err != nil {
-		t.Errorf("Got %s wanted no error", err)
+	vatNumbers := map[string]string{
+		"de": `^DE\d{9}$`,
+		"fr": `^FR\d{11}$`,
+		"nl": `^NL\d{9}B\d{2}$`,
 	}
 
-	provider := NewProvider()
-	tests := map[string]string{
-		"email":        `^[a-z_.]+@example\.nl$`,
-		"unique_email": `^[a-z_.]+@example\.nl$`,
-		"postcode":     `^\d{4} [A-Z]{2}$`,
-		"telephone":    `^0600\d{6}$`,
-		"vat_number":   `^NL\d{9}B\d{2}$`,
-	}
+	for name, vatNumber := range vatNumbers {
+		t.Run(name, func(t *testing.T) {
+			fakeTelephone = originalTelephone
+			if err := SetLocale(name); err != nil {
+				t.Fatalf("Got %s wanted no error", err)
+			}
 
-	for input, want := range tests {
-		t.Run(input, func(t *testing.T) {
-			if got := provider.Get(input); !regexp.MustCompile(want).MatchString(got) {
-				t.Errorf("Got %s wanted %s", got, want)
+			provider := NewProvider()
+			tests := map[string]string{
+				"firstname":    `^[^#{}]+$`,
+				"lastname":     `^[^#{}]+$`,
+				"fullname":     `^[^#{}]+ [^#{}]+$`,
+				"email":        `^\w[\w.]*@example\.(com|nl)$`,
+				"unique_email": `^\w[\w.]*@example\.(com|nl)$`,
+				"username":     `^\w[\w.]*$`,
+				"title":        `^[^#{}]+$`,
+				"company":      `^[^#{}]+$`,
+				"street":       `^[^#{}]+$`,
+				"city":         `^[^#{}]+$`,
+				"state":        `^[^#{}]+$`,
+				"postcode":     `^[\dA-Z -]{5,7}$`,
+				"telephone":    `^[\d() .+-]{8,}$`,
+				"vat_number":   vatNumber,
+			}
+
+			for input, want := range tests {
+				// The library picks a random format each time, so one value is not enough
+				for i := 0; i < 200; i++ {
+					if got := provider.Get(input); !regexp.MustCompile(want).MatchString(got) {
+						t.Fatalf("Got %s for %s wanted %s", got, input, want)
+					}
+				}
 			}
 		})
+	}
+
+	fakeTelephone = originalTelephone
+	_ = SetLocale("nl")
+	if got := NewProvider().Get("telephone"); !regexp.MustCompile(`^0600\d{6}$`).MatchString(got) {
+		t.Errorf("Got %s wanted a number that is not in use", got)
 	}
 }
